@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickBite — Online Food Ordering System (Phase 2)</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background-color: #f8f9fa; }
+    .hero-banner { background: linear-gradient(135deg, #212529, #343a40); color: #fff; border-radius: 12px; }
+    .item-unavailable { opacity: 0.65; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="#">🍔 QuickBite <span class="badge bg-warning text-dark ms-1">Phase 2</span></a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><button class="nav-link btn btn-link active" id="tabCustomerBtn" onclick="switchPortal('customer')">Customer Portal</button></li>
+          <li class="nav-item"><button class="nav-link btn btn-link" id="tabAdminBtn" onclick="switchPortal('admin')">Admin Dashboard</button></li>
+        </ul>
+        <div class="d-flex align-items-center gap-2">
+          <span class="text-light small" id="currentUserBadge">Guest (Not Logged In)</span>
+          <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#authModal">Login / Register</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Observer Live Notification Toast Area -->
+  <div class="container mt-3">
+    <div id="liveObserverAlert" class="alert alert-info alert-dismissible fade show d-none" role="alert">
+      <strong>🔔 Live Order Notification:</strong> <span id="liveObserverText"></span>
+      <button type="button" class="btn-close" onclick="this.parentElement.classList.add('d-none')"></button>
+    </div>
+  </div>
+
+  <!-- CUSTOMER PORTAL -->
+  <main class="container my-4" id="customerPortal">
+    <div class="hero-banner p-4 mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center">
+      <div>
+        <h2 class="fw-bold mb-1">Fresh Food Delivered Fast</h2>
+        <p class="mb-0 text-light opacity-75">Browse categorized dishes, customize your cart, pay securely, and track orders live.</p>
+      </div>
+      <div class="mt-3 mt-md-0">
+        <span class="badge bg-success fs-6">Cart Items: <span id="navCartCount">0</span></span>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Menu Catalog -->
+      <div class="col-lg-8">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <h4 class="mb-0">Menu Catalog</h4>
+          <div class="btn-group btn-group-sm" role="group">
+            <button class="btn btn-dark" onclick="filterCategory('ALL')">All</button>
+            <button class="btn btn-outline-dark" onclick="filterCategory('Burgers')">Burgers</button>
+            <button class="btn btn-outline-dark" onclick="filterCategory('Pizza')">Pizza</button>
+            <button class="btn btn-outline-dark" onclick="filterCategory('Chicken')">Chicken</button>
+            <button class="btn btn-outline-dark" onclick="filterCategory('Drinks')">Drinks</button>
+          </div>
+        </div>
+        <div class="row g-3" id="menuGrid"></div>
+      </div>
+
+      <!-- Cart & Checkout -->
+      <div class="col-lg-4">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white fw-bold d-flex justify-content-between">
+            <span>🛒 Shopping Cart</span>
+            <button class="btn btn-sm btn-outline-danger" onclick="clearCart()">Clear</button>
+          </div>
+          <div class="card-body">
+            <ul class="list-group list-group-flush mb-3" id="cartItemsList">
+              <li class="list-group-item text-muted">Your cart is empty.</li>
+            </ul>
+            <div class="d-flex justify-content-between small text-muted">
+              <span>Subtotal:</span><span>$<span id="cartSubtotal">0.00</span></span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-2">
+              <span>Delivery Fee:</span><span>$<span id="deliveryFee">2.00</span></span>
+            </div>
+            <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mb-3">
+              <span>Total:</span><span>$<span id="cartTotal">0.00</span></span>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Delivery Address</label>
+              <input type="text" id="checkoutAddress" class="form-control form-control-sm" placeholder="e.g., New Cairo, District 10" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Payment Strategy</label>
+              <select id="paymentMethod" class="form-select form-select-sm">
+                <option value="Cash on Delivery">Cash on Delivery</option>
+                <option value="Credit / Debit Card">Credit / Debit Card</option>
+                <option value="Mobile Wallet">Mobile Wallet (Vodafone / Orange Cash)</option>
+              </select>
+            </div>
+            <button class="btn btn-success w-100 fw-semibold" onclick="checkoutOrder()">Place Order</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customer Live Order Tracking -->
+    <section class="mt-5">
+      <h4 class="mb-3">📦 My Orders & Live Tracking</h4>
+      <div class="table-responsive bg-white rounded shadow-sm">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-dark">
+            <tr>
+              <th>Order ID</th>
+              <th>Date</th>
+              <th>Items</th>
+              <th>Payment</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="customerOrdersBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ADMIN DASHBOARD -->
+  <section class="container my-4 d-none" id="adminPortal">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h3 class="fw-bold mb-0">Admin Control Dashboard</h3>
+        <small class="text-muted">Manage Menu Inventory, Seasonal Availability, Live Orders & Revenue</small>
+      </div>
+      <div class="card bg-success text-white px-3 py-2">
+        <small>Total Active Revenue</small>
+        <h4 class="mb-0 fw-bold">$<span id="adminTotalRevenue">0.00</span></h4>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Add Menu Item -->
+      <div class="col-lg-4">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white fw-bold">➕ Add New Food Item</div>
+          <div class="card-body">
+            <div class="mb-2">
+              <label class="form-label small">Item Name</label>
+              <input type="text" id="newItemName" class="form-control form-control-sm" placeholder="e.g., Double Smash Burger" />
+            </div>
+            <div class="mb-2">
+              <label class="form-label small">Category</label>
+              <select id="newItemCategory" class="form-select form-select-sm">
+                <option value="Burgers">Burgers</option>
+                <option value="Pizza">Pizza</option>
+                <option value="Chicken">Chicken</option>
+                <option value="Drinks">Drinks</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small">Ingredients / Description</label>
+              <input type="text" id="newItemDesc" class="form-control form-control-sm" placeholder="Beef patty, cheese, pickles" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small">Price ($)</label>
+              <input type="number" step="0.5" id="newItemPrice" class="form-control form-control-sm" placeholder="9.50" />
+            </div>
+            <button class="btn btn-primary w-100 btn-sm" onclick="adminAddItem()">Add to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manage Inventory & Seasonal Toggle -->
+      <div class="col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-header bg-white fw-bold">🍽️ Menu Inventory & Seasonal Availability</div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Availability</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminMenuBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Order Status Management & Transaction Audit -->
+    <div class="card shadow-sm mt-4">
+      <div class="card-header bg-white fw-bold d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>🚚 Live Order Management & Financial Transactions</span>
+        <div class="d-flex gap-2">
+          <input type="date" id="filterStartDate" class="form-control form-control-sm" />
+          <input type="date" id="filterEndDate" class="form-control form-control-sm" />
+          <button class="btn btn-sm btn-outline-secondary" onclick="renderAdminOrders()">Filter</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-bordered align-middle mb-0">
+          <thead class="table-dark">
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Address</th>
+              <th>Payment</th>
+              <th>Amount</th>
+              <th>Current Status</th>
+              <th>Update Status</th>
+            </tr>
+          </thead>
+          <tbody id="adminOrdersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Registered Users Table -->
+    <div class="card shadow-sm mt-4">
+      <div class="card-header bg-white fw-bold">👥 Registered Customers</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Address</th></tr>
+          </thead>
+          <tbody id="adminUsersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Auth Modal (Login & Register) -->
+  <div class="modal fade" id="authModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">User Authentication</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small">Full Name (for Registration)</label>
+            <input type="text" id="authName" class="form-control form-control-sm" value="Johnathan Kamel" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Email</label>
+            <input type="email" id="authEmail" class="form-control form-control-sm" value="john@ecu.edu.eg" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Phone</label>
+            <input type="text" id="authPhone" class="form-control form-control-sm" value="01012345678" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label small">Default Address</label>
+            <input type="text" id="authAddress" class="form-control form-control-sm" value="New Cairo, Egypt" />
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary w-50" data-bs-dismiss="modal" onclick="loginAs('CUSTOMER')">Login as Customer</button>
+            <button class="btn btn-dark w-50" data-bs-dismiss="modal" onclick="loginAs('ADMIN')">Login as Admin</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = { id: 1, name: "Johnathan Kamel", email: "john@ecu.edu.eg", phone: "01012345678", address: "New Cairo, Egypt", role: "CUSTOMER" };
+    let registeredUsers = [currentUser];
+    let selectedCategory = "ALL";
+
+    let menuItems = [
+      { id: 1, name: "Classic Beef Burger", category: "Burgers", desc: "Grilled beef patty, cheddar, lettuce, house sauce", price: 8.50, available: true },
+      { id: 2, name: "Pepperoni Pizza", category: "Pizza", desc: "Mozzarella, beef pepperoni, signature tomato sauce", price: 11.00, available: true },
+      { id: 3, name: "Crispy Chicken Box", category: "Chicken", desc: "4 pcs crispy tenders, fries, garlic dip", price: 9.50, available: true },
+      { id: 4, name: "Seasonal Mango Smoothie", category: "Drinks", desc: "Fresh seasonal mango blend (Out of Season)", price: 4.00, available: false }
+    ];
+
+    let cart = [];
+    let orders = [];
+
+    function updateAuthUI() {
+      document.getElementById("currentUserBadge").textContent = `${currentUser.name} (${currentUser.role})`;
+      document.getElementById("checkoutAddress").value = currentUser.address || "";
+    }
+
+    function loginAs(role) {
+      const name = document.getElementById("authName").value.trim() || "User";
+      const email = document.getElementById("authEmail").value.trim() || "user@ecu.edu.eg";
+      const phone = document.getElementById("authPhone").value.trim() || "01000000000";
+      const address = document.getElementById("authAddress").value.trim() || "Cairo, Egypt";
+      currentUser = { id: registeredUsers.length + 1, name, email, phone, address, role };
+      if (!registeredUsers.some(u => u.email === email)) registeredUsers.push(currentUser);
+      updateAuthUI();
+      switchPortal(role === "ADMIN" ? "admin" : "customer");
+    }
+
+    function switchPortal(portal) {
+      const cust = document.getElementById("customerPortal");
+      const adm = document.getElementById("adminPortal");
+      if (portal === "admin") {
+        cust.classList.add("d-none");
+        adm.classList.remove("d-none");
+        document.getElementById("tabAdminBtn").classList.add("active");
+        document.getElementById("tabCustomerBtn").classList.remove("active");
+        renderAdminMenu();
+        renderAdminOrders();
+        renderAdminUsers();
+      } else {
+        adm.classList.add("d-none");
+        cust.classList.remove("d-none");
+        document.getElementById("tabCustomerBtn").classList.add("active");
+        document.getElementById("tabAdminBtn").classList.remove("active");
+        renderMenu();
+        renderCustomerOrders();
+      }
+    }
+
+    function filterCategory(cat) {
+      selectedCategory = cat;
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const grid = document.getElementById("menuGrid");
+      const filtered = selectedCategory === "ALL" ? menuItems : menuItems.filter(i => i.category === selectedCategory);
+      grid.innerHTML = filtered.map(item => `
+        <div class="col-md-6">
+          <div class="card h-100 shadow-sm ${item.available ? "" : "item-unavailable"}">
+            <div class="card-body d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-start">
+                  <h5 class="card-title mb-1">${item.name}</h5>
+                  <span class="badge bg-secondary">${item.category}</span>
+                </div>
+                <p class="card-text text-muted small">${item.desc}</p>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mt-3">
+                <span class="fw-bold text-dark">$${item.price.toFixed(2)}</span>
+                ${item.available
+                  ? `<button class="btn btn-sm btn-primary" onclick="addToCart(${item.id})">+ Add to Cart</button>`
+                  : `<span class="badge bg-danger">Unavailable / Seasonal</span>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function addToCart(id) {
+      const item = menuItems.find(i => i.id === id);
+      if (!item || !item.available) return;
+      const existing = cart.find(c => c.id === id);
+      if (existing) existing.qty += 1;
+      else cart.push({ ...item, qty: 1 });
+      renderCart();
+    }
+
+    function updateQty(id, delta) {
+      const idx = cart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cartItemsList");
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const fee = cart.length > 0 ? 2.00 : 0.00;
+      const total = subtotal + fee;
+
+      document.getElementById("navCartCount").textContent = cart.reduce((s, i) => s + i.qty, 0);
+      document.getElementById("cartSubtotal").textContent = subtotal.toFixed(2);
+      document.getElementById("deliveryFee").textContent = fee.toFixed(2);
+      document.getElementById("cartTotal").textContent = total.toFixed(2);
+
+      if (cart.length === 0) {
+        list.innerHTML = '<li class="list-group-item text-muted">Your cart is empty.</li>';
+        return;
+      }
+
+      list.innerHTML = cart.map(c => `
+        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+          <div>
+            <div class="fw-semibold small">${c.name}</div>
+            <small class="text-muted">$${c.price.toFixed(2)} each</small>
+          </div>
+          <div class="d-flex align-items-center gap-1">
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="updateQty(${c.id}, -1)">-</button>
+            <span class="small fw-bold px-1">${c.qty}</span>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="updateQty(${c.id}, 1)">+</button>
+          </div>
+        </li>
+      `).join("");
+    }
+
+    function notifyObserver(msg) {
+      const box = document.getElementById("liveObserverAlert");
+      document.getElementById("liveObserverText").textContent = msg;
+      box.classList.remove("d-none");
+    }
+
+    function checkoutOrder() {
+      if (cart.length === 0) {
+        alert("Validation Error: Cart cannot be empty.");
+        return;
+      }
+      const address = document.getElementById("checkoutAddress").value.trim();
+      if (!address) {
+        alert("Validation Error: Please enter a valid delivery address.");
+        return;
+      }
+      const payment = document.getElementById("paymentMethod").value;
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const total = +(subtotal + 2.00).toFixed(2);
+      const orderId = 100 + orders.length + 1;
+      const today = new Date().toISOString().split("T")[0];
+
+      orders.unshift({
+        id: orderId,
+        date: today,
+        customer: currentUser.name,
+        address,
+        itemsSummary: cart.map(c => `${c.name} (x${c.qty})`).join(", "),
+        payment,
+        total,
+        status: "Pending"
+      });
+
+      notifyObserver(`Order #${orderId} placed via ${payment}. Current status: Pending.`);
+      cart = [];
+      renderCart();
+      renderCustomerOrders();
+    }
+
+    function cancelOrder(orderId) {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      if (ord.status !== "Pending") {
+        alert("Business Rule 5.5: Orders cannot be cancelled once status is 'Preparing' or later.");
+        return;
+      }
+      ord.status = "Cancelled";
+      notifyObserver(`Order #${orderId} has been cancelled by customer.`);
+      renderCustomerOrders();
+    }
+
+    function renderCustomerOrders() {
+      const tbody = document.getElementById("customerOrdersBody");
+      if (orders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">No orders placed yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = orders.map(o => `
+        <tr>
+          <td class="fw-bold">#${o.id}</td>
+          <td>${o.date}</td>
+          <td>${o.itemsSummary}</td>
+          <td>${o.payment}</td>
+          <td class="fw-bold">$${o.total.toFixed(2)}</td>
+          <td><span class="badge bg-info text-dark">${o.status}</span></td>
+          <td>
+            ${o.status === "Pending"
+              ? `<button class="btn btn-sm btn-outline-danger" onclick="cancelOrder(${o.id})">Cancel</button>`
+              : `<span class="text-muted small">Locked</span>`}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function adminAddItem() {
+      const name = document.getElementById("newItemName").value.trim();
+      const category = document.getElementById("newItemCategory").value;
+      const desc = document.getElementById("newItemDesc").value.trim();
+      const price = parseFloat(document.getElementById("newItemPrice").value);
+      if (!name || isNaN(price) || price <= 0) {
+        alert("Please enter valid item name and price.");
+        return;
+      }
+      menuItems.push({ id: Date.now(), name, category, desc: desc || "Freshly prepared dish", price, available: true });
+      document.getElementById("newItemName").value = "";
+      document.getElementById("newItemDesc").value = "";
+      document.getElementById("newItemPrice").value = "";
+      renderAdminMenu();
+    }
+
+    function toggleAvailability(id) {
+      const item = menuItems.find(i => i.id === id);
+      if (item) {
+        item.available = !item.available;
+        renderAdminMenu();
+      }
+    }
+
+    function deleteMenuItem(id) {
+      menuItems = menuItems.filter(i => i.id !== id);
+      renderAdminMenu();
+    }
+
+    function renderAdminMenu() {
+      document.getElementById("adminMenuBody").innerHTML = menuItems.map(i => `
+        <tr>
+          <td class="fw-semibold">${i.name}</td>
+          <td>${i.category}</td>
+          <td>$${i.price.toFixed(2)}</td>
+          <td>
+            <button class="btn btn-sm ${i.available ? "btn-success" : "btn-secondary"}" onclick="toggleAvailability(${i.id})">
+              ${i.available ? "Available" : "Disabled"}
+            </button>
+          </td>
+          <td><button class="btn btn-sm btn-outline-danger" onclick="deleteMenuItem(${i.id})">Delete</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function adminUpdateStatus(orderId, newStatus) {
+      const ord = orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = newStatus;
+      notifyObserver(`Order #${orderId} status updated to '${newStatus}'.`);
+      renderAdminOrders();
+    }
+
+    function renderAdminOrders() {
+      const start = document.getElementById("filterStartDate").value;
+      const end = document.getElementById("filterEndDate").value;
+      const filtered = orders.filter(o => (!start || o.date >= start) && (!end || o.date <= end));
+
+      const rev = filtered.filter(o => o.status !== "Cancelled").reduce((s, o) => s + o.total, 0);
+      document.getElementById("adminTotalRevenue").textContent = rev.toFixed(2);
+
+      const tbody = document.getElementById("adminOrdersBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">No orders found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(o => `
+        <tr>
+          <td class="fw-bold">#${o.id}</td>
+          <td>${o.customer}</td>
+          <td>${o.address}</td>
+          <td>${o.payment}</td>
+          <td class="fw-bold">$${o.total.toFixed(2)}</td>
+          <td><span class="badge bg-primary">${o.status}</span></td>
+          <td>
+            <select class="form-select form-select-sm" onchange="adminUpdateStatus(${o.id}, this.value)">
+              ${["Pending", "Preparing", "Out for Delivery", "Delivered", "Cancelled"].map(st =>
+                `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`
+              ).join("")}
+            </select>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderAdminUsers() {
+      document.getElementById("adminUsersBody").innerHTML = registeredUsers.map(u => `
+        <tr><td>${u.id}</td><td>${u.name}</td><td>${u.email}</td><td>${u.phone}</td><td>${u.address}</td></tr>
+      `).join("");
+    }
+
+    updateAuthUI();
+    renderMenu();
+    renderCustomerOrders();
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
